@@ -3,8 +3,6 @@ name: Firmware and software tests
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -20,6 +18,12 @@ jobs:
         run: python -m pip install --upgrade platformio
       - name: Build ESP32 firmware
         run: pio run -e esp32dev
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-energy-monitor-esp32-firmware
+          path: .pio/build/esp32dev/firmware.bin
+          if-no-files-found: error
 
   native-tests:
     name: Native C++ and Python tests
