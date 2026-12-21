@@ -11,18 +11,18 @@
 
 The default firmware initializes I2C on GPIO 21 (SDA) and GPIO 22 (SCL).
 
-## DC measurement path
+## DC current path
 
-Connect the DC source and load to the INA219 screw terminals exactly as labeled on your particular breakout board. On common Adafruit-style boards, the supply side is marked VIN+ and the load side VIN-. Current flows from VIN+ through the shunt to VIN- and then to the load.
+Use only a low-voltage DC source. On common INA219 breakout boards, the source positive lead connects to VIN+ and the load positive lead connects to VIN-. The load negative lead returns to the source negative terminal. Confirm the terminal labels and current direction using the documentation for the exact breakout board.
 
-Always confirm terminal labels and the board manufacturer's wiring diagram before connecting power. Board layouts and terminal markings can vary.
+Do not infer terminal placement from a photograph or from another manufacturer's module; layouts can differ.
 
 ## Safety checklist
 
-- Use low-voltage DC only for this project.
-- Do not connect the INA219 to mains AC or wall-outlet wiring.
-- Start with a current-limited DC supply and a small load.
-- Do not exceed the voltage, current, or power rating of the breakout board or shunt resistor.
-- Disconnect power before changing wiring.
-- Avoid short circuits; verify polarity and wiring before powering the circuit.
-- Do not assume a module's advertised maximum current is safe for continuous operation without checking its shunt and thermal limits.
+- Never connect this module to mains AC, wall outlets, or mains wiring.
+- Use a current-limited low-voltage DC supply for initial tests.
+- Start with a small load.
+- Verify polarity and terminal labels before applying power.
+- Do not exceed the voltage, current, power, or thermal limits of the breakout and shunt resistor.
+- Disconnect the supply before changing wiring.
+- Stop if the module or wiring becomes unexpectedly hot.
