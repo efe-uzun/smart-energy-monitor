@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <Adafruit_INA219.h>
+#include "energy_accumulator.h"
 
 #ifndef I2C_SDA_PIN
 #define I2C_SDA_PIN 21
@@ -15,27 +16,26 @@
 #endif
 
 Adafruit_INA219 ina219;
-
+EnergyAccumulator energy;
 unsigned long lastSampleMs = 0;
-unsigned long previousEnergyMs = 0;
-double accumulatedEnergyWh = 0.0;\nfloat previousPowerW = 0.0f;\nbool hasPreviousPower = false;
 
-void printMeasurement(float busVoltageV,
-                      float shuntVoltageMv,
-                      float currentMa,
-                      float powerMw,
-                      double energyWh) {
+static void printMeasurement(float busVoltageV,
+                             float shuntVoltageMv,
+                             float currentMa,
+                             float powerMw,
+                             double energyWh,
+                             unsigned long timestampMs) {
   const float loadVoltageV = busVoltageV + (shuntVoltageMv / 1000.0f);
   const float powerW = powerMw / 1000.0f;
 
-  Serial.println("----- DC Energy Monitor -----");
-  Serial.printf("Bus voltage:   %.3f V\n", busVoltageV);
-  Serial.printf("Shunt voltage: %.3f mV\n", shuntVoltageMv);
-  Serial.printf("Load voltage:  %.3f V\n", loadVoltageV);
-  Serial.printf("Current:       %.2f mA\n", currentMa);
-  Serial.printf("Power:         %.3f W\n", powerW);
-  Serial.printf("Energy:        %.6f Wh\n", energyWh);
-  Serial.println();
+  // One JSON object per line makes serial output easy to parse and log.
+  Serial.printf(
+      "{\"type\":\"measurement\",\"uptime_ms\":%lu,"
+      "\"bus_voltage_v\":%.3f,\"shunt_voltage_mv\":%.3f,"
+      "\"load_voltage_v\":%.3f,\"current_ma\":%.2f,"
+      "\"power_w\":%.3f,\"energy_wh\":%.6f}\n",
+      timestampMs, busVoltageV, shuntVoltageMv, loadVoltageV,
+      currentMa, powerW, energyWh);
 }
 
 void setup() {
@@ -43,36 +43,31 @@ void setup() {
   delay(500);
 
   Serial.println();
-  Serial.println("Smart Energy Monitor starting...");
-  Serial.println("Low-voltage DC measurements only.");
+  Serial.println("{\"type\":\"status\",\"message\":\"Smart Energy Monitor starting; low-voltage DC only.\"}");
 
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
 
   if (!ina219.begin()) {
-    Serial.println("ERROR: INA219 not found. Check power, SDA, SCL and GND.");
+    Serial.println("{\"type\":\"error\",\"message\":\"INA219 not found; check VCC, GND, SDA and SCL.\"}");
     while (true) {
       delay(1000);
     }
   }
 
-  // Default INA219 calibration is suitable for many breakout boards.
-  // Verify the shunt value and current rating of your specific module.
+  // This profile is common, but must match the breakout's shunt resistor
+  // and operating range. Verify the specifications of the actual module.
   ina219.setCalibration_32V_2A();
 
-  previousEnergyMs = millis();
-  lastSampleMs = previousEnergyMs;
-
-  Serial.println("INA219 initialized.");
+  lastSampleMs = millis();
+  Serial.println("{\"type\":\"status\",\"message\":\"INA219 initialized.\"}");
 }
 
 void loop() {
   const unsigned long now = millis();
-
   if (now - lastSampleMs < SAMPLE_INTERVAL_MS) {
     delay(5);
     return;
   }
-
   lastSampleMs = now;
 
   const float busVoltageV = ina219.getBusVoltage_V();
@@ -82,25 +77,17 @@ void loop() {
 
   if (!isfinite(busVoltageV) || !isfinite(shuntVoltageMv) ||
       !isfinite(currentMa) || !isfinite(powerMw)) {
-    Serial.println("WARNING: Invalid INA219 measurement; sample skipped.");
-    previousEnergyMs = now;
+    Serial.println("{\"type\":\"warning\",\"message\":\"Invalid sensor sample; energy integration baseline reset.\"}");
+    energy.reset();
     return;
   }
 
   const float powerW = powerMw / 1000.0f;
-  const unsigned long elapsedMs = now - previousEnergyMs;
-  previousEnergyMs = now;
-
-  // Trapezoidal integration estimates the average power between samples.
-  if (hasPreviousPower) {
-    const double averagePowerW =
-        (static_cast<double>(previousPowerW) + static_cast<double>(powerW)) / 2.0;
-    accumulatedEnergyWh +=
-        (averagePowerW * static_cast<double>(elapsedMs)) / 3600000.0;
+  if (!energy.addSample(powerW, static_cast<uint32_t>(now))) {
+    Serial.println("{\"type\":\"warning\",\"message\":\"Negative or invalid power sample; check current direction and wiring.\"}");
+    return;
   }
-  previousPowerW = powerW;
-  hasPreviousPower = true;
 
   printMeasurement(busVoltageV, shuntVoltageMv, currentMa,
-                   powerMw, accumulatedEnergyWh);
+                   powerMw, energy.energyWh(), now);
 }
