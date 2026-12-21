@@ -1,6 +1,6 @@
 import unittest
 
-from simulate import generate_samples
+from tools.simulate import generate_samples
 
 
 class SimulatorTests(unittest.TestCase):
