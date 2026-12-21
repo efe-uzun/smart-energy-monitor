@@ -39,7 +39,7 @@ Connect the source and load through the INA219's VIN+ and VIN- terminals followi
 
 ```text
 .
-├── .github/workflows/ci.yml
+├── .github/workflows/build.yml
 ├── docs/
 │   ├── calculations.md
 │   ├── testing.md
