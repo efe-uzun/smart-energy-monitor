@@ -18,7 +18,7 @@ Adafruit_INA219 ina219;
 
 unsigned long lastSampleMs = 0;
 unsigned long previousEnergyMs = 0;
-double accumulatedEnergyWh = 0.0;
+double accumulatedEnergyWh = 0.0;\nfloat previousPowerW = 0.0f;\nbool hasPreviousPower = false;
 
 void printMeasurement(float busVoltageV,
                       float shuntVoltageMv,
@@ -91,10 +91,15 @@ void loop() {
   const unsigned long elapsedMs = now - previousEnergyMs;
   previousEnergyMs = now;
 
-  // Trapezoidal integration reduces error compared with a single-point sum.
-  // The first valid sample contributes using its measured power.
-  accumulatedEnergyWh += (static_cast<double>(powerW) *
-                          static_cast<double>(elapsedMs)) / 3600000.0;
+  // Trapezoidal integration estimates the average power between samples.
+  if (hasPreviousPower) {
+    const double averagePowerW =
+        (static_cast<double>(previousPowerW) + static_cast<double>(powerW)) / 2.0;
+    accumulatedEnergyWh +=
+        (averagePowerW * static_cast<double>(elapsedMs)) / 3600000.0;
+  }
+  previousPowerW = powerW;
+  hasPreviousPower = true;
 
   printMeasurement(busVoltageV, shuntVoltageMv, currentMa,
                    powerMw, accumulatedEnergyWh);
